@@ -67,6 +67,17 @@ ul { list-style: none; padding: 0; margin: 0; }
 .login-card > svg { width: min(210px, 75%); }
 .login-card h1 { font-size: 2.5rem; }
 .login-card p { color: var(--muted); }
+.policy-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-4); font-size: .9rem; }
+.policy-links a, .policy-page a { color: var(--link); text-decoration: underline; text-underline-offset: .2em; }
+.policy-links a { display: inline-flex; align-items: center; min-height: 32px; }
+.policy-page { width: min(100%, 750px); }
+.policy-page > a { display: inline-flex; align-items: center; min-height: 44px; }
+.policy-page article { display: grid; gap: var(--space-6); padding: clamp(20px, 5vw, 40px); margin-top: var(--space-3); line-height: 1.65; }
+.policy-page h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; }
+.policy-page h2 { margin-bottom: var(--space-2); font-size: 1.16rem; }
+.policy-page p { color: var(--muted); }
+.policy-page p + p { margin-top: var(--space-3); }
+.settings-policies { margin-top: var(--space-6); }
 
 .button { --button-bg: var(--primary); --button-edge: var(--primary-edge); --button-ink: var(--on-primary); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; padding: 8px var(--space-6); text-align: center; border: 2px solid transparent; border-bottom: 5px solid var(--button-edge); border-radius: var(--r-md); background: var(--button-bg); color: var(--button-ink); font-weight: 900; font-size: .91rem; text-transform: uppercase; letter-spacing: .035em; line-height: 1.25; transition: transform 80ms, filter 150ms; }
 .button--secondary { --button-bg: var(--surface); --button-edge: var(--border-strong); --button-ink: var(--link); border-top-color: var(--border); border-left-color: var(--border); border-right-color: var(--border); }

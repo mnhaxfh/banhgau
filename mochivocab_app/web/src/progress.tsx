@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, ChartNoAxesColumn, FlaskConical, Settings2 } from 'lucide-react'
 import { api, number, useResource, type Preferences, type Statistics } from './api'
+import { useHostedAccount } from './auth'
+import { PolicyLinks } from './policies'
 import { useApp } from './shell'
 import { Button, Notice, PageHeading, ResourceState, StageBadge, StageProgress, stages } from './ui'
 
@@ -112,6 +114,9 @@ function SettingsForm({ preferences }: { preferences: Preferences }) {
 
 export function SettingsPage() {
   const { preferences, settingsError, reloadSettings } = useApp()
+  const hosted = useHostedAccount()
   return <><PageHeading title="Cài đặt" description="Điều chỉnh lịch ôn, phát âm và giao diện." icon={<Settings2 />} />
-    {preferences ? <SettingsForm preferences={preferences} /> : <ResourceState error={settingsError} retry={reloadSettings} />}</>
+    {preferences ? <SettingsForm preferences={preferences} /> : <ResourceState error={settingsError} retry={reloadSettings} />}
+    {hosted && <footer className="settings-policies"><PolicyLinks /></footer>}
+  </>
 }

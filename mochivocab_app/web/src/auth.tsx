@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Navigate, useLocation } from 'react-router-dom'
 import { api, setApiToken } from './api'
 import { Bear } from './mascot'
+import { PolicyLinks } from './policies'
 import { Button, Notice, ResourceState } from './ui'
 
 type Config = { cloud: false } | { cloud: true; supabase_url: string; publishable_key: string }
@@ -49,7 +50,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <section className="login-card card">
       <Bear />
       <h1>Bánh Gấu</h1>
-      <p>Đăng nhập để lưu sổ tay và tiến độ ôn từ trên các thiết bị của bạn.</p>
+      <p>Tra từ Anh–Việt, lưu từ vào sổ tay và ôn qua năm mốc. Tài khoản Google giúp bạn đăng nhập để tiếp tục học trên các thiết bị.</p>
       <Button onClick={async () => {
         setError('')
         const result = await client?.auth.signInWithOAuth({
@@ -58,6 +59,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         if (result?.error) setError('Chưa mở được đăng nhập Google. Hãy thử lại.')
       }}>Đăng nhập bằng Google</Button>
       <Notice>{error}</Notice>
+      <PolicyLinks />
     </section>
   </main>
 
