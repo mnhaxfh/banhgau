@@ -1,0 +1,6 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+edge-tts>=6.1,<8
+psycopg[binary,pool]>=3.2,<4
+PyJWT[crypto]>=2.10,<3
+certifi>=2025.1.31

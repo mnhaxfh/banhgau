@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bánh Gấu · Thử Mốc 2</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #0f172a;
+      background: #faf9f6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem 1.5rem;
+      padding: 1rem clamp(1rem, 5vw, 3rem);
+      border-bottom: 1px solid #e2e8f0;
+    }
+    header strong { font-size: 1.125rem; }
+    nav { display: flex; gap: .375rem; }
+    a { color: #334155; }
+    nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding: .5rem .875rem;
+      border-radius: .625rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    nav a[aria-current] { background: #e8f0fe; color: #1e40af; }
+    nav a:hover { background: #e2e8f0; }
+    main {
+      width: min(100%, 43rem);
+      margin: auto;
+      padding: 3rem 1.25rem;
+      text-align: center;
+    }
+    .stage { color: #475569; font-weight: 600; margin: 0 0 .75rem; }
+    h1 {
+      font-size: clamp(1.875rem, 5vw, 2.75rem);
+      letter-spacing: -.025em;
+      line-height: 1.2;
+      margin: 0;
+      text-wrap: balance;
+    }
+    #hint {
+      margin: 1rem 0 1.75rem;
+      font: 600 1.125rem ui-monospace, Consolas, monospace;
+      color: #475569;
+      white-space: pre-wrap;
+    }
+    form { width: min(100%, 28rem); margin-inline: auto; }
+    label { display: block; text-align: left; margin-bottom: .5rem; font-weight: 600; }
+    input, button { font: inherit; }
+    input {
+      width: 100%;
+      min-height: 3.25rem;
+      padding: .75rem 1rem;
+      border: 2px solid #94a3b8;
+      border-radius: .75rem;
+      background: #fff;
+      color: inherit;
+      font-size: 1.125rem;
+      text-align: center;
+    }
+    input:focus { border-color: #047857; }
+    input[aria-invalid="true"] { border-color: #b91c1c; }
+    :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 3px; }
+    .actions {
+      min-height: 3rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem 1rem;
+      justify-content: center;
+      align-items: center;
+      margin-top: 1.5rem;
+    }
+    button {
+      min-width: 10rem;
+      min-height: 3rem;
+      padding: .5rem 1.25rem;
+      border: 0;
+      border-radius: 999px;
+      background: #047857;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #065f46; }
+    .reset { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .25rem .5rem; }
+    .result { margin-top: 1rem; border-radius: .75rem; padding: .75rem 1rem; }
+    .result strong, .result span { display: block; }
+    .result span:empty, .result[data-state=""], form[data-state=""] .reset { display: none; }
+    .result[data-state="empty"], .result[data-state="wrong"] { color: #991b1b; background: #fef2f2; }
+    .result[data-state="correct"] { color: #065f46; background: #ecfdf5; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Bánh Gấu</strong>
+    <nav aria-label="Chọn bài thử">
+      <a href="?sample=word" $word_current>Từ đơn</a>
+      <a href="?sample=phrase" $phrase_current>Cụm từ</a>
+    </nav>
+  </header>
+  <main>
+    <p class="stage">Thử Mốc 2 · Điền theo nghĩa</p>
+    <h1>$meaning</h1>
+    <p id="hint">$hint</p>
+    <form method="post" action="?sample=$sample" data-state="$state">
+      <label for="answer">Từ hoặc cụm từ tiếng Anh</label>
+      <input id="answer" name="answer" type="text" value="$answer" autofocus required
+             maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false"
+             aria-invalid="$invalid" aria-describedby="hint result">
+      <div id="result" class="result" data-state="$state" role="status">
+        <strong>$message</strong>
+        <span>$correction</span>
+      </div>
+      <div class="actions">
+        <button type="submit">Kiểm tra</button>
+        <a class="reset" href="?sample=$sample">Thử lại</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
