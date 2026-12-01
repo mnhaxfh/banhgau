@@ -117,9 +117,10 @@ class CheckedOutConnection:
 class LearnerDatabase:
     def __init__(self, url: str, *, sslmode: str = "verify-full"):
         from certifi import where
+        root_certificate = os.getenv("BANHGAU_DATABASE_CA_FILE") or where()
         self.pool = ConnectionPool(url, min_size=1, max_size=4, timeout=5, open=False,
                                    kwargs={"row_factory": dict_row, "cursor_factory": LearnerCursor,
-                                           "connect_timeout": 5, "sslmode": sslmode, "sslrootcert": where(),
+                                           "connect_timeout": 5, "sslmode": sslmode, "sslrootcert": root_certificate,
                                            "prepare_threshold": None})
 
     def open(self):

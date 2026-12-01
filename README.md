@@ -16,4 +16,6 @@ Trên Windows, cài Python, Node.js rồi chạy `./run-web.ps1` trong PowerShel
 
 Thông tin kết nối Postgres và Google OAuth lưu trong dashboard của dịch vụ. Mỗi tài khoản online bắt đầu trống. Sau khi khởi động lại, kết quả đã chấm vẫn nằm trong Postgres và người dùng có thể bắt đầu lại từ các từ còn đến hạn.
 
+Docker xác minh TLS của Supabase bằng `verify-full` và chứng chỉ CA công khai trong `deploy/supabase-root.crt`. Lấy chứng chỉ mới từ **Database Settings → Download certificate** khi Supabase đổi CA. Biến `BANHGAU_DATABASE_CA_FILE` có thể trỏ đến đường dẫn CA khác nếu chạy ngoài Docker.
+
 Khi thay đổi schema, áp dụng migration bổ sung tương thích tại Supabase trước khi hợp nhất mã dùng schema mới. Theo dõi hạn mức tại dashboard của Render và Supabase. Render Free tạm ngủ khi ít truy cập. Supabase Free có thể tạm dừng dự án không hoạt động và có thể mở lại từ dashboard.

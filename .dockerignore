@@ -1,6 +1,7 @@
 **
 !deploy/
 !deploy/start.sh
+!deploy/supabase-root.crt
 !mochivocab_app/
 !mochivocab_app/app/
 !mochivocab_app/app/*.py
