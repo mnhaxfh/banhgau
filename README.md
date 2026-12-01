@@ -8,7 +8,7 @@ Trên Windows, cài Python, Node.js rồi chạy `./run-web.ps1` trong PowerShel
 
 ## Triển khai Render Free
 
-1. Tạo một project **Supabase Free** ở Singapore. Áp dụng `deploy/migrations/001_learning.sql` bằng tài khoản quản trị. Đặt mật khẩu mạnh cho role `banhgau_app` qua lệnh tương tác `\password banhgau_app` trong `psql`. Dùng chuỗi kết nối **Session pooler** với role này để cấu hình máy chủ.
+1. Tạo một project **Supabase Free** ở Singapore. Áp dụng `deploy/migrations/001_learning.sql` bằng tài khoản quản trị. Đặt mật khẩu mạnh cho role `banhgau_app` qua lệnh tương tác `\password banhgau_app` trong `psql`. Sao chép thông tin **Session pooler** từ hộp thoại **Connect** của Supabase, đổi tên đăng nhập thành `banhgau_app.<project-ref>` và dùng mật khẩu của role này.
 2. Khi **Web CI** trên `main` đã xanh, kết nối GitHub vào Render và chọn **New Blueprint** với repo `mnhaxfh/banhgau`. Blueprint tạo một Docker Web Service ở Singapore với **After CI Checks Pass** và health check `/api/health`.
 3. Nhập `DATABASE_URL`, `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` trong Render. URL Postgres dùng role `banhgau_app` với TLS. Supabase Auth cần một JWKS signing key `ES256` hoặc `RS256`. Tạo khóa Google OAuth Web Application trong Google Cloud và dán Client ID và Client Secret vào **Supabase Auth → Google**. Bật mở đăng ký cho Google và tắt các phương thức đăng nhập khác.
 4. Trong Google Cloud, thêm URL `https://<project-ref>.supabase.co/auth/v1/callback` làm redirect URI. Trong Supabase Auth, đặt **Site URL** là URL Render và thêm `https://<service>.onrender.com/auth/callback` vào danh sách redirect. Dùng Google OAuth cho người dùng bên ngoài và xuất bản màn hình chấp thuận trước khi mở đăng ký.

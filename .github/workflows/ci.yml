@@ -59,7 +59,10 @@ jobs:
         run: |
           set -eu
           docker build -t banhgau:ci .
-          docker run --rm -d --name banhgau-ci -p 127.0.0.1:10000:10000 -e BANHGAU_MODE=local -e BANHGAU_WEB_PROFILE=/tmp/ci-profile -e BANHGAU_WEB_EMPTY=1 banhgau:ci
-          trap 'docker stop banhgau-ci >/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 10 --retry-connrefused http://127.0.0.1:10000/api/health
+          docker run -d --name banhgau-ci -p 127.0.0.1:10000:10000 -e BANHGAU_MODE=local -e BANHGAU_WEB_PROFILE=/tmp/ci-profile -e BANHGAU_WEB_EMPTY=1 banhgau:ci
+          trap 'docker rm -f banhgau-ci >/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:10000/api/health; then
+            docker logs banhgau-ci
+            exit 1
+          fi
           curl --fail --silent --show-error http://127.0.0.1:10000/moc/2 | grep -q 'id="root"'
