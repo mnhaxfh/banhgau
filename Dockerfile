@@ -18,7 +18,9 @@ RUN pip install --no-cache-dir -r requirements-web.txt
 COPY mochivocab_app/app/ ./app/
 COPY mochivocab_app/scripts/build_open_dictionary.py ./scripts/build_open_dictionary.py
 COPY mochivocab_app/data/open_dictionary/ ./data/open_dictionary/
-RUN python -m scripts.build_open_dictionary && rm data/open_dictionary/entries.tsv.gz
+RUN python -m scripts.build_open_dictionary \
+    && chmod 0444 data/dictionary.open.db \
+    && rm data/open_dictionary/entries.tsv.gz
 COPY --from=frontend /build/dist ./web-dist/
 COPY deploy/start.sh ./start.sh
 USER banhgau
