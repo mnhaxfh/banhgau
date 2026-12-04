@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, ChartNoAxesColumn, FlaskConical, Settings2 } from 'lucide-react'
-import { api, number, useResource, type Preferences, type Statistics } from './api'
+import { api, number, useResource, type IntervalUnit, type Preferences, type ReviewInterval, type Statistics } from './api'
 import { useHostedAccount } from './auth'
 import { PolicyLinks } from './policies'
 import { useApp } from './shell'
@@ -49,11 +49,12 @@ export function StatsPage() {
   </>
 }
 
-const intervals = [
-  { key: 'stage_1_interval_min', max: 1440, unit: 'phút' }, { key: 'stage_2_interval_days', max: 30, unit: 'ngày' },
-  { key: 'stage_3_interval_days', max: 60, unit: 'ngày' }, { key: 'stage_4_interval_days', max: 120, unit: 'ngày' },
-  { key: 'stage_5_interval_days', max: 365, unit: 'ngày' },
-] as const
+const stageMaxDays = [1, 30, 60, 120, 365]
+const intervalUnits = {
+  minute: { label: 'phút', perDay: 1440 },
+  hour: { label: 'giờ', perDay: 24 },
+  day: { label: 'ngày', perDay: 1 },
+}
 
 function SettingsForm({ preferences }: { preferences: Preferences }) {
   const { savePreferences, refresh } = useApp()
@@ -63,6 +64,14 @@ function SettingsForm({ preferences }: { preferences: Preferences }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   useEffect(() => { setDraft(preferences) }, [preferences])
+
+  function editInterval(index: number, edit: Partial<ReviewInterval>) {
+    setDraft(current => ({
+      ...current,
+      stage_intervals: current.stage_intervals.map((interval, position) =>
+        position === index ? { ...interval, ...edit } : interval),
+    }))
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -84,12 +93,19 @@ function SettingsForm({ preferences }: { preferences: Preferences }) {
   return <>
     <form className="settings-layout" onSubmit={save}>
       <section className="card settings-panel"><h2><CalendarDays size={20} /> Chu kỳ ôn tập</h2>
-        <p>Khoảng thời gian đến lần ôn sau, tính theo mốc của từ sau khi chấm.</p>
-        {intervals.map(({key, max, unit}, index) => <label className="setting-row" key={key}>
-          <span>Mốc {index + 1} · {stages[index].name}</span>
-          <span><input type="number" required min={1} max={max} value={Number.isNaN(draft[key]) ? '' : draft[key]}
-            onChange={event => setDraft({...draft, [key]: event.target.valueAsNumber})} /> {unit}</span>
-        </label>)}
+        <p>Chu kỳ áp dụng theo mốc sau khi chấm. Khi lưu chu kỳ mới, lịch đang chờ của mốc đó được tính lại.</p>
+        {draft.stage_intervals.map(({value, unit}, index) => <div className="setting-row" key={stages[index].id}>
+          <label htmlFor={`stage-interval-${index + 1}`}>Mốc {index + 1} · {stages[index].name}</label>
+          <div className="interval-controls">
+            <input id={`stage-interval-${index + 1}`} type="number" required min={1} step={1}
+              max={stageMaxDays[index] * intervalUnits[unit].perDay} value={Number.isNaN(value) ? '' : value}
+              onChange={event => editInterval(index, { value: event.target.valueAsNumber })} />
+            <select aria-label={`Đơn vị Mốc ${index + 1}`} value={unit}
+              onChange={event => editInterval(index, { unit: event.target.value as IntervalUnit })}>
+              {Object.entries(intervalUnits).map(([key, option]) => <option key={key} value={key}>{option.label}</option>)}
+            </select>
+          </div>
+        </div>)}
       </section>
       <section className="card settings-panel"><h2>Trải nghiệm học</h2>
         <label className="setting-field"><span>Khi trả lời sai</span><select value={draft.downgrade_policy}

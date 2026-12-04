@@ -20,10 +20,11 @@ export interface Statistics {
   question_types: { question_type: string; total_count: number; correct_count: number; accuracy: number }[]
   hardest_words: Vocabulary[]
 }
+export type IntervalUnit = 'minute' | 'hour' | 'day'
+export interface ReviewInterval { value: number; unit: IntervalUnit }
 export interface Preferences {
   downgrade_policy: 'step_down' | 'reset'; theme: 'light' | 'dark'; auto_play_audio: boolean
-  stage_1_interval_min: number; stage_2_interval_days: number; stage_3_interval_days: number
-  stage_4_interval_days: number; stage_5_interval_days: number
+  stage_intervals: ReviewInterval[]
 }
 export type QuestionType = 'flashcard' | 'typing' | 'listening' | 'context' | 'active_recall'
 export type TypingSlot = { kind: 'letter'; hint?: string } | { kind: 'separator'; text: string }

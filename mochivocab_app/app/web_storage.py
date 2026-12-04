@@ -73,6 +73,7 @@ def configure_web_storage() -> None:
     tts.AUDIO_DIR = profile / "audio_cache"
     tts.READ_ONLY_AUDIO_DIR = source / "audio_cache"
     database.init_user_db()
+    settings.initialize_web_sqlite_settings()
 
 
 def seed_sample_words() -> int:

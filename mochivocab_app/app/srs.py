@@ -18,16 +18,17 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Dict, Optional, Tuple
 
-from app.settings import load_settings
+from app.settings import MINUTES_PER_UNIT, load_settings, stage_intervals
+
+
+def as_timedelta(interval: dict) -> timedelta:
+    return timedelta(minutes=interval["value"] * MINUTES_PER_UNIT[interval["unit"]])
 
 
 # Cấu hình khoảng cách ôn tập cho từng Stage (tính bằng số ngày hoặc phân số ngày)
 DEFAULT_STAGE_INTERVALS: Dict[int, timedelta] = {
-    1: timedelta(minutes=10),
-    2: timedelta(days=1),
-    3: timedelta(days=3),
-    4: timedelta(days=7),
-    5: timedelta(days=21),
+    stage: as_timedelta(interval)
+    for stage, interval in enumerate(stage_intervals({}), start=1)
 }
 
 # Tên và mô tả các cấp độ bộ nhớ
@@ -47,14 +48,10 @@ class SrsUpdateResult:
 
 def get_stage_interval(stage: int, preferences: dict | None = None) -> timedelta:
     """Lấy khoảng cách thời gian ôn tập cho một stage cụ thể."""
-    default = DEFAULT_STAGE_INTERVALS.get(stage, timedelta(days=1))
-    unit = "min" if stage == 1 else "days"
-    settings = load_settings() if preferences is None else preferences
-    value = settings.get(f"stage_{stage}_interval_{unit}")
-    max_value = {1: 1440, 2: 30, 3: 60, 4: 120, 5: 365}.get(stage, 0)
-    if type(value) is not int or not 1 <= value <= max_value:
-        return default
-    return timedelta(minutes=value) if stage == 1 else timedelta(days=value)
+    if not MIN_STAGE <= stage <= MAX_STAGE:
+        return timedelta(days=1)
+    intervals = stage_intervals(load_settings() if preferences is None else preferences)
+    return as_timedelta(intervals[stage - 1])
 
 
 def calculate_review_update(

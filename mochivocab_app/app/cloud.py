@@ -79,6 +79,11 @@ class LearnerCursor(Cursor):
             query = query.replace("?", "%s")
         return super().execute(query, params, **kwargs)
 
+    def executemany(self, query, params_seq, **kwargs):
+        if isinstance(query, str):
+            query = query.replace("?", "%s")
+        return super().executemany(query, params_seq, **kwargs)
+
 
 class CheckedOutConnection:
     def __init__(self, pool: ConnectionPool, owner: str):

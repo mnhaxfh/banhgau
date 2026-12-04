@@ -8,13 +8,13 @@ CRUD cho sổ tay từ vựng của người dùng và quản lý UserVocabulary
 import random
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import List, Optional, Dict, Tuple
 
 from app.database import get_user_connection, get_dictionary_connection, uses_cloud_storage
 from app.dictionary import DictEntry
 from app.models import UserVocabulary, ReviewHistoryRecord
-from app import srs
+from app import settings, srs
 
 
 @dataclass
@@ -381,6 +381,44 @@ def get_stage_due_counts() -> Dict[int, int]:
     return counts
 
 
+def reschedule_pending_reviews(conn, intervals: dict[int, timedelta], now: datetime) -> None:
+    """Recalculate pending reviews for stages whose duration changed."""
+    if not intervals:
+        return
+    now_iso = now.isoformat(timespec="seconds")
+    vocabulary_updates = []
+    notebook_updates = []
+    cursor = conn.cursor()
+    for stage, interval in intervals.items():
+        rows = cursor.execute(
+            """
+            SELECT id, word_id, last_review_at FROM user_vocabulary
+            WHERE stage = ? AND last_review_at IS NOT NULL AND replace(next_review_at, ' ', 'T') > ?
+            """,
+            (stage, now_iso),
+        ).fetchall()
+        interval_days = round(interval.total_seconds() / 86400, 4)
+        for row in rows:
+            last_review = row["last_review_at"]
+            if len(last_review) <= 10:
+                continue
+            try:
+                last = datetime.fromisoformat(last_review)
+                if last.tzinfo is not None:
+                    last = last.astimezone().replace(tzinfo=None)
+                next_review = last + interval
+            except (ValueError, OverflowError):
+                continue
+            vocabulary_updates.append((next_review.isoformat(timespec="seconds"), interval_days, now_iso, row["id"]))
+            notebook_updates.append((next_review.date().isoformat(), row["word_id"]))
+
+    cursor.executemany(
+        "UPDATE user_vocabulary SET next_review_at = ?, interval_days = ?, updated_at = ? WHERE id = ?",
+        vocabulary_updates,
+    )
+    cursor.executemany("UPDATE notebook SET next_review_date = ? WHERE id = ?", notebook_updates)
+
+
 def submit_vocab_review(
     uv_id: int,
     is_correct: bool,
@@ -397,11 +435,9 @@ def submit_vocab_review(
     - Cập nhật user_vocabulary và đồng bộ sang notebook + review_log
     """
     cloud = uses_cloud_storage()
-    preferences = srs.load_settings() if cloud else None
     conn = get_user_connection()
     try:
-        if not cloud:
-            conn.execute("BEGIN IMMEDIATE")
+        settings.lock_schedule(conn)
         cursor = conn.cursor()
         lock = "FOR UPDATE OF uv" if cloud else ""
         row = cursor.execute(
@@ -433,7 +469,7 @@ def submit_vocab_review(
             ease_factor=current_uv.ease_factor,
             downgrade_policy=downgrade_policy,
             now=now,
-            preferences=preferences,
+            preferences=settings.load_settings(conn),
         )
         now_iso = now.isoformat(timespec="seconds")
         today_iso = now.date().isoformat()

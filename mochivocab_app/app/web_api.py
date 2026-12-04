@@ -2,7 +2,7 @@
 
 import os
 import sqlite3
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path as FilePath
@@ -12,14 +12,14 @@ from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from psycopg import OperationalError
 from psycopg_pool import PoolTimeout
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
-from app import database, dictionary, notebook, settings, stats, tts
+from app import database, dictionary, notebook, settings, srs, stats, tts
 from app.cloud import CloudConfig, LearnerDatabase, TokenVerifier, account_id
 from app.models import QuestionType
 from app.review_engine import ReviewEngine
@@ -53,15 +53,37 @@ class StartReview(BaseModel):
     stage: Stage | None = None
 
 
-class WebSettings(BaseModel):
+class PreferenceFields(BaseModel):
     downgrade_policy: Literal["step_down", "reset"]
+    auto_play_audio: bool
+    theme: Literal["light", "dark"]
+
+
+class ReviewInterval(BaseModel):
+    value: int = Field(ge=1, strict=True)
+    unit: Literal["minute", "hour", "day"]
+
+
+class WebSettings(PreferenceFields):
+    stage_intervals: list[ReviewInterval] = Field(min_length=5, max_length=5)
+
+    @field_validator("stage_intervals")
+    @classmethod
+    def validate_stage_limits(cls, intervals: list[ReviewInterval]) -> list[ReviewInterval]:
+        for index, interval in enumerate(intervals):
+            if interval.value > settings.max_interval_value(index, interval.unit):
+                raise ValueError(f"Interval is above the limit for stage {index + 1}")
+        return intervals
+
+
+class LegacyWebSettings(PreferenceFields):
+    model_config = ConfigDict(extra="forbid")
+
     stage_1_interval_min: int = Field(ge=1, le=1440, strict=True)
     stage_2_interval_days: int = Field(ge=1, le=30, strict=True)
     stage_3_interval_days: int = Field(ge=1, le=60, strict=True)
     stage_4_interval_days: int = Field(ge=1, le=120, strict=True)
     stage_5_interval_days: int = Field(ge=1, le=365, strict=True)
-    auto_play_audio: bool
-    theme: Literal["light", "dark"]
 
 
 @asynccontextmanager
@@ -78,6 +100,7 @@ async def lifespan(app: FastAPI):
         app.state.lock = RLock()
         yield
     finally:
+        settings.WEB_SQLITE_SETTINGS = False
         if store:
             database.USER_CONNECTION_FACTORY = None
             store.pool.close()
@@ -189,21 +212,47 @@ def delete_word(word_id: Annotated[int, Path(gt=0)]):
     return Response(status_code=204)
 
 
+def settings_response(preferences: dict):
+    return {
+        **{key: preferences[key] for key in LegacyWebSettings.model_fields},
+        "stage_intervals": settings.stage_intervals(preferences),
+    }
+
+
 @app.get("/api/settings")
 def get_settings():
-    return {key: value for key, value in settings.load_settings().items() if key in WebSettings.model_fields}
+    return settings_response(settings.load_settings())
 
 
 @app.put("/api/settings")
-def update_settings(payload: WebSettings):
-    with app.state.lock:
-        preferences = settings.load_settings()
-        preferences.update(payload.model_dump())
-        try:
-            settings.save_settings(preferences)
-        except OSError as exc:
-            raise HTTPException(503, "Chưa lưu được cài đặt. Hãy thử lại.") from exc
-    return payload
+def update_settings(payload: WebSettings | LegacyWebSettings):
+    try:
+        with app.state.lock, closing(database.get_user_connection()) as conn, conn:
+            settings.lock_schedule(conn)
+            preferences = settings.load_settings(conn)
+            previous = settings.stage_intervals(preferences)
+            changes = payload.model_dump()
+            if isinstance(payload, WebSettings):
+                intervals = changes.pop("stage_intervals")
+            else:
+                # Older clients may save unrelated preferences with the legacy durations.
+                legacy_intervals = settings.stage_intervals(changes)
+                intervals = [
+                    legacy_intervals[index] if changes[key] != preferences[key] else previous[index]
+                    for index, key in enumerate(settings.LEGACY_STAGE_KEYS)
+                ]
+
+            affected = {}
+            for stage, (before, after) in enumerate(zip(previous, intervals), start=1):
+                duration = srs.as_timedelta(after)
+                if duration != srs.as_timedelta(before):
+                    affected[stage] = duration
+            preferences.update(changes, stage_intervals=intervals)
+            settings.save_settings(preferences, conn)
+            notebook.reschedule_pending_reviews(conn, affected, datetime.now())
+    except (OSError, sqlite3.OperationalError) as exc:
+        raise HTTPException(503, "Chưa lưu được cài đặt. Hãy thử lại.") from exc
+    return settings_response(preferences)
 
 
 @app.post("/api/settings/samples")

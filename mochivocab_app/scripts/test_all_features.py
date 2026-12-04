@@ -68,6 +68,44 @@ class IsolatedDataTest(unittest.TestCase):
 
 
 class ReviewTests(IsolatedDataTest):
+    def test_web_settings_import_and_reschedule_pending_reviews(self):
+        self.enterContext(patch.object(settings, "WEB_SQLITE_SETTINGS", False))
+        legacy = {"stage_1_interval_min": 6, "stage_2_interval_days": 4, "theme": "dark"}
+        settings.save_settings(legacy)
+        settings.initialize_web_sqlite_settings()
+        self.assertEqual(settings.stage_intervals(settings.load_settings())[:2], [
+            {"value": 6, "unit": "minute"}, {"value": 4, "unit": "day"},
+        ])
+
+        apple = notebook.submit_vocab_review(self.add_word().id, True, "flashcard")
+        next_day = apple.next_review_at
+        ungraded = self.add_word("orange", stage=2, due=next_day)
+        due = self.add_word("pear", stage=2, due=apple.last_review_at)
+        with closing(database.get_user_connection()) as conn, conn:
+            conn.execute("UPDATE user_vocabulary SET last_review_at = ? WHERE id = ?", (apple.last_review_at, due.id))
+
+        FixedClock.value += timedelta(minutes=2)
+        with closing(database.get_user_connection()) as conn, conn:
+            settings.lock_schedule(conn)
+            preferences = settings.load_settings(conn)
+            intervals = settings.stage_intervals(preferences)
+            intervals[1] = {"value": 1, "unit": "minute"}
+            intervals[2] = {"value": 2, "unit": "hour"}
+            settings.save_settings({**preferences, "stage_intervals": intervals}, conn)
+            notebook.reschedule_pending_reviews(conn, {2: srs.as_timedelta(intervals[1])}, FixedClock.value)
+
+        settings.initialize_web_sqlite_settings()
+        self.assertEqual(settings.load_settings()["stage_intervals"], intervals)
+        self.assertEqual(settings.load_settings()["theme"], "dark")
+        self.assertEqual(notebook.get_user_vocabulary_by_id(ungraded.id).next_review_at, next_day)
+        self.assertEqual(notebook.get_user_vocabulary_by_id(due.id).next_review_at, due.next_review_at)
+        updated = notebook.get_user_vocabulary_by_id(apple.id)
+        self.assertTrue(srs.is_due(updated.next_review_at, FixedClock.value))
+        self.assertEqual(updated.next_review_at, (FixedClock.value - timedelta(minutes=1)).isoformat(timespec="seconds"))
+        self.assertEqual((updated.stage, updated.review_count, len(self.history())), (2, 1, 1))
+        updated = notebook.submit_vocab_review(apple.id, True, "typing")
+        self.assertEqual(updated.next_review_at, (FixedClock.value + timedelta(hours=2)).isoformat(timespec="seconds"))
+
     def test_full_journey_and_due_boundary(self):
         self.seed_dictionary("apple", "apricot", "pear", "orange")
         self.assertEqual(dictionary.search_word("apple")[0].word, "apple")

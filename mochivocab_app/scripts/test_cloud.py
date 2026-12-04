@@ -3,6 +3,7 @@
 import os
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -19,9 +20,10 @@ if ADMIN_URL:
     from psycopg import sql
     from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-    from app import database, web_api
+    from app import database, notebook, web_api
     from app.cloud import CloudConfig, LearnerDatabase
     from scripts.build_open_dictionary import OUTPUT, build
+    from scripts.test_all_features import FixedClock
 
 
 @unittest.skipUnless(ADMIN_URL, "Set BANHGAU_TEST_DATABASE_URL to enable PostgreSQL integration tests")
@@ -122,6 +124,58 @@ class HostedApiTest(unittest.TestCase):
                 graded = restarted.post(path, json={"action": "answer", "question_id": question_id, "answer": answer}, headers=self.a)
                 self.assertEqual(graded.status_code, 200, graded.text)
                 self.assertTrue(graded.json()["feedback"]["correct"], (stage, graded.text))
+
+    def test_rescheduling_is_atomic_and_scoped_to_the_account(self):
+        self.enterContext(patch.object(web_api, "datetime", FixedClock))
+        self.enterContext(patch.object(notebook, "datetime", FixedClock))
+        self.enterContext(patch.object(FixedClock, "value", datetime(2026, 11, 27, 23, 58)))
+        with TestClient(web_api.app, base_url="http://127.0.0.1") as client:
+            for owner in (self.a, self.b):
+                self.assertEqual(client.post("/api/notebook", json={"word": "apple"}, headers=owner).status_code, 201)
+                session = client.post("/api/reviews", json={"stage": 1}, headers=owner).json()
+                path = f"/api/reviews/{session['id']}"
+                question_id = session["question"]["id"]
+                self.assertEqual(client.post(path, json={"action": "reveal", "question_id": question_id}, headers=owner).status_code, 200)
+                answer = {"action": "answer", "question_id": question_id, "answer": "remembered"}
+                self.assertEqual(client.post(path, json=answer, headers=owner).status_code, 200)
+
+            FixedClock.value += timedelta(minutes=2)
+            url = "/api/settings"
+            default = client.get(url, headers=self.a).json()
+            self.assertEqual(default["stage_intervals"][1], {"value": 1, "unit": "day"})
+            updates = {**default, "stage_intervals": list(default["stage_intervals"])}
+            for invalid in (0, 1.5, 30 * 24 * 60 + 1):
+                updates["stage_intervals"][1] = {"value": invalid, "unit": "minute"}
+                self.assertEqual(client.put(url, json=updates, headers=self.a).status_code, 422)
+
+            updates["stage_intervals"][1] = {"value": 1, "unit": "minute"}
+            updates["stage_intervals"][2] = {"value": 2, "unit": "hour"}
+            with patch.object(notebook, "reschedule_pending_reviews", side_effect=OSError):
+                self.assertEqual(client.put(url, json=updates, headers=self.a).status_code, 503)
+            self.assertEqual(client.get(url, headers=self.a).json(), default)
+            old_word = client.get("/api/notebook", headers=self.a).json()["words"][0]
+            self.assertFalse(old_word["due"])
+
+            saved = client.put(url, json=updates, headers=self.a)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["stage_intervals"], updates["stage_intervals"])
+            word = client.get("/api/notebook?due=true", headers=self.a).json()["words"][0]
+            self.assertEqual((word["stage"], word["review_count"]), (2, 1))
+            self.assertEqual(word["next_review_at"], "2026-11-27T23:59:00")
+            other = client.get("/api/notebook", headers=self.b).json()["words"][0]
+            self.assertEqual(other["next_review_at"], old_word["next_review_at"])
+            self.assertFalse(other["due"])
+            self.assertEqual(client.get(url, headers=self.b).json(), default)
+
+            old_client = {key: value for key, value in default.items() if key != "stage_intervals"}
+            old_client["theme"] = "dark"
+            saved = client.put(url, json=old_client, headers=self.a)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["stage_intervals"], updates["stage_intervals"])
+
+        with TestClient(web_api.app, base_url="http://127.0.0.1") as restarted:
+            self.assertEqual(restarted.get(url, headers=self.a).json()["stage_intervals"], updates["stage_intervals"])
+            self.assertEqual(restarted.get("/api/notebook?due=true", headers=self.a).json()["words"][0]["word"], "apple")
 
 
 if __name__ == "__main__":
