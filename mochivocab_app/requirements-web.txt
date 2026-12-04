@@ -1,4 +1,6 @@
 fastapi>=0.115,<1
+# FastAPI 0.165 uses the logger signature available before OpenTelemetry 1.46.
+opentelemetry-api>=1.45.2,<1.46
 uvicorn>=0.34,<1
 edge-tts>=6.1,<8
 psycopg[binary,pool]>=3.2,<4
