@@ -118,14 +118,16 @@ function StudyQuestion({ session, question, dispatch, pending, error, exit }: {
   const subtitle = details ? details.phonetic : question.subtitle
   const reviewAudio = details?.word || question.audio_word
   const tone = feedback?.correct === true ? 'correct' : feedback?.correct === false ? 'wrong' : 'neutral'
+  const showPrompt = !listening || phase !== 'question'
+  const ExerciseLabel = showPrompt ? 'span' : 'h1'
 
   return <div className="study-frame">
     <header className="study-header"><button className="icon-button" aria-label="Dừng phiên ôn" onClick={exit}><X size={23} /></button>
       <progress max={question.total} value={question.index} aria-label="Tiến độ phiên ôn" />
       <span className="study-count">{question.index} / {question.total}</span><StageBadge stage={question.stage} /></header>
     <main className={`study-content${showOptions ? ' study-content--wide' : ''}`}>
-      <span className={`study-tag stage-${stage.id}`}><stage.Icon size={19} /> {stage.exercise}</span>
-      <h1 lang={flashcard || phase === 'feedback' ? 'en' : undefined}>{prompt}</h1>
+      <ExerciseLabel className={`study-tag stage-${stage.id}`}><stage.Icon size={19} /> {stage.exercise}</ExerciseLabel>
+      {showPrompt && <h1 className="study-prompt" lang={flashcard || phase === 'feedback' ? 'en' : undefined}>{prompt}</h1>}
       {question.hint && !spellingSlots && phase === 'question' && <p className="spelling-hint" id="spelling-hint">{question.hint}</p>}
       {subtitle && <p className="study-subtitle">{subtitle}</p>}
       {reviewAudio && <Pronunciation key={`${question.id}:${phase === 'feedback'}`} word={reviewAudio}

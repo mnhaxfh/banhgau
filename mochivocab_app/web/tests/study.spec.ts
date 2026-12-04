@@ -155,6 +155,8 @@ test('audio error can be skipped, then listening unlocks after playback', async 
   await page.route('**/api/reviews/*/audio/*', route => route.fulfill({status:503, body:''}))
   const before = await (await request.get('/api/notebook?stage=3&due=true')).json()
   await startStage(page, 3)
+  await expect(page.getByRole('heading', { name: 'Nghe và chọn', exact: true })).toBeVisible()
+  await expect(page.getByText('Nghe và chọn từ đúng', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Đáp án' }).getByRole('button').first()).toBeDisabled()
   await page.getByRole('button', { name: 'Nghe phát âm chuẩn' }).click()
   await expect(page.getByRole('button', { name: 'Bỏ qua câu này' })).toBeVisible()
@@ -173,6 +175,7 @@ test('audio error can be skipped, then listening unlocks after playback', async 
   await expect(page.getByRole('button', { name: 'Kiểm tra' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Chính xác!')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'determine', exact: true })).toBeVisible()
 })
 
 test('context and recall are playable and mobile dark layout fits', async ({ page, request }) => {
